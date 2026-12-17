@@ -2370,9 +2370,9 @@ function docInspectionHtml(d) {
     <p class="pre" style="margin-top:12px;text-align:center">위와 같이 검수하였음을 확인합니다.</p>
     <div class="dt">${docDateKo(f.date)}</div>
     <table class="sign"><tr>
-      <td class="sg"><div class="sgt">검수자</div><div>${f.inspectorRank ? docEsc(f.inspectorRank) + ' ' : ''}${docBlank(f.inspector, 4)} &nbsp;${d.role === 'buyer' ? stampMark(d.stamp) : '(인)'}</div></td>
+      <td class="sg"><div class="sgt">검수자</div><div>${f.inspectorRank ? docEsc(f.inspectorRank) + ' ' : ''}${docBlank(f.inspector, 4)} &nbsp;${stampMark(d.stamp)}</div></td>
       <td class="sg"><div class="sgt">입회자</div><div>${f.witnessRank ? docEsc(f.witnessRank) + ' ' : ''}${docBlank(f.witness, 4)} &nbsp;(인)</div></td>
-      <td class="sg"><div class="sgt">납품업체 확인</div><div>${docBlank(supplier.name, 5)} &nbsp;${d.role === 'supplier' ? stampMark(d.stamp) : '(인)'}</div></td>
+      <td class="sg"><div class="sgt">납품업체 확인</div><div>${docBlank(supplier.name, 5)} &nbsp;${stampMark(d.stamp)}</div></td>
     </tr></table>`;
 }
 
