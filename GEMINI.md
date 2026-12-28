@@ -4,6 +4,7 @@
 개인사업자용 단일파일 SPA. 프레임워크 없음, 순수 HTML/CSS/JS.
 - `index.html` — 레이아웃 + 페이지 div
 - `app.js` — 전체 로직 (~3700줄)
+- `sales-navi.js` + `sales-targets.json` — 1인 AI 영업네비(한진 물류·엑스오패키징 듀얼 모드, Gemini Interactions API 직접 호출, PPTX 생성)
 - `styles.css` — 스타일
 - `Code.gs` — Google Apps Script (구글 시트 백업 사본/SMS 수신/AI 중계)
 - 데이터 기준: Supabase(`ledger` 프로젝트) — 아래 '서버 동기화' 참고

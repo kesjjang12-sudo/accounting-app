@@ -9,5 +9,6 @@ Thumbs.db
 .vscode/
 *.swp
 
-# PWA 매니페스트는 예외
+# PWA 매니페스트 및 영업네비 시드 DB는 예외
 !manifest.json
+!sales-targets.json

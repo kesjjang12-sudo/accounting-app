@@ -1673,6 +1673,7 @@ function render(page) {
   if (page === 'candidates')   renderCandidatesPage(el);
   if (page === 'hometax')      renderHometax(el);
   if (page === 'docs')         renderDocs(el);
+  if (page === 'sales' && typeof renderSalesNavi === 'function') renderSalesNavi(el);
 }
 
 // ── 도장 (이미지 생성·업로드, 문서 서명란에 자동 날인) ─────
