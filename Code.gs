@@ -85,6 +85,14 @@ function doPost(e) {
       return respond({ success: true, data: 'pong' });
     }
 
+    if (payload.action === 'sendSalesMail') {
+      if (!payload.to || !payload.subject || !payload.body) {
+        return respond({ success: false, error: '수신자·제목·본문이 필요합니다.' });
+      }
+      GmailApp.sendEmail(String(payload.to).trim(), String(payload.subject), String(payload.body));
+      return respond({ success: true, sentTo: payload.to });
+    }
+
     if (payload.action === 'backupStorage') {
       if (!payload.data || typeof payload.data !== 'object') {
         return respond({ success: false, message: 'data 필드가 없거나 잘못된 형식입니다.' });
