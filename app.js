@@ -8146,7 +8146,7 @@ document.addEventListener('DOMContentLoaded', () => {
       signals: { hanjin: [], xo: [] },
       sentHistory: { hanjin: [], xo: [] },
     };
-    const saved = typeof DBshared !== 'undefined' ? DBshared.load(KEY_SHARED_STATE, null) : null;
+    const saved = typeof DBshared !== 'undefined' ? DBshared.load(KEY_SHARED_STATE, 'null') : null;
     if (!saved || typeof saved !== 'object') return base;
     return {
       profiles: {
@@ -8171,7 +8171,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getApiKey() {
-    const shared = typeof DBshared !== 'undefined' ? DBshared.load(KEY_SHARED_API, '') : '';
+    let shared = '';
+    try { shared = typeof DBshared !== 'undefined' ? (DBshared.load(KEY_SHARED_API, '""') || '') : ''; } catch {}
     return String(localStorage.getItem(KEY_LOCAL_API) || shared || '').trim();
   }
 
@@ -8386,6 +8387,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.snSwitchBiz = (b) => { _biz = b; _industry = '전체'; _search = ''; rerender(); };
   window.snSwitchTab = (t) => { _tab = t; rerender(); };
   window.snSwitchXoTab = (t) => { _xoTab = t; rerender(); };
+  window.snRerender = () => rerender();
   window.snCopy = (txt, lb) => navigator.clipboard.writeText(decodeURIComponent(txt)).then(() => setStatus(`${lb} 복사 완료`));
 
   window.snOpenSettings = function () {
@@ -9267,7 +9269,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <div class="form-group">
                 <label>추천 제목 (클릭해 전환)</label>
                 <div class="sn-chips">
-                  ${_xo.subjects.map((s, i) => `<span class="sn-chip xo ${_xo.subject === s ? 'on' : ''}" onclick="snXoSet('subject',decodeURIComponent('${encodeURIComponent(s)}'));rerender()">제목 ${i + 1}</span>`).join('')}
+                  ${_xo.subjects.map((s, i) => `<span class="sn-chip xo ${_xo.subject === s ? 'on' : ''}" onclick="snXoSet('subject',decodeURIComponent('${encodeURIComponent(s)}'));snRerender()">제목 ${i + 1}</span>`).join('')}
                 </div>
               </div>` : ''}
 
@@ -9319,7 +9321,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="sn-card-head">
           <div class="sn-card-h">📋 엑스오패키징 메일 발송 이력 (멘트 포함 자동 보관)</div>
           <div class="sn-chips">
-            ${['전체', '발송완료', '회신옴', '샘플발송', '거래성사', '보류'].map((s) => `<span class="sn-chip xo ${_xo.histFilter === s ? 'on' : ''}" onclick="snXoSet('histFilter','${s}');rerender()">${s}</span>`).join('')}
+            ${['전체', '발송완료', '회신옴', '샘플발송', '거래성사', '보류'].map((s) => `<span class="sn-chip xo ${_xo.histFilter === s ? 'on' : ''}" onclick="snXoSet('histFilter','${s}');snRerender()">${s}</span>`).join('')}
           </div>
         </div>
         ${!filtHist.length ? `<div class="empty-state"><div>아직 발송 이력이 없습니다. [1. 메일 작성 & 발송] 탭에서 보내시면 자동으로 쌓입니다.</div></div>` : `
