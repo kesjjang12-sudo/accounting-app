@@ -8081,7 +8081,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let _filterMode = 'all';
   let _xoChFilter = 'all';
   let _xoSort = 'followers';
-  let _signalQuery = '';
+  let _signalQ = { hanjin: '', xo: '' };
   let _busy = '';
   let _msg = '';
   let _msgErr = false;
@@ -8150,7 +8150,10 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     const saved = typeof DBshared !== 'undefined' ? DBshared.load(KEY_SHARED_STATE, 'null') : null;
     if (!saved || typeof saved !== 'object') return base;
-    return {
+    const XO_LEAK_RE = /스티로폼|아이스팩|보냉박스|보냉백|손잡이형파우치|보냉파우치|포장재|엑스오패키징|스마트스토어/;
+    const rawHjSigs = Array.isArray(saved.signals && saved.signals.hanjin) ? saved.signals.hanjin : [];
+    const cleanHjSigs = rawHjSigs.filter((s) => !XO_LEAK_RE.test(`${s.companyName || ''} ${s.title || ''} ${s.box || ''} ${s.reason || ''} ${s.salesAngle || ''}`));
+    const result = {
       profiles: {
         hanjin: { ...DEFAULT_PROFILES.hanjin, ...(saved.profiles && saved.profiles.hanjin) },
         xo: { ...DEFAULT_PROFILES.xo, ...(saved.profiles && saved.profiles.xo) },
@@ -8158,7 +8161,7 @@ document.addEventListener('DOMContentLoaded', () => {
       contacted: saved.contacted || {},
       customTargets: Array.isArray(saved.customTargets) ? saved.customTargets : [],
       signals: {
-        hanjin: Array.isArray(saved.signals && saved.signals.hanjin) ? saved.signals.hanjin : [],
+        hanjin: cleanHjSigs,
         xo: Array.isArray(saved.signals && saved.signals.xo) ? saved.signals.xo : [],
       },
       sentHistory: {
@@ -8166,6 +8169,10 @@ document.addEventListener('DOMContentLoaded', () => {
         xo: Array.isArray(saved.sentHistory && saved.sentHistory.xo) ? saved.sentHistory.xo : [],
       },
     };
+    if (cleanHjSigs.length !== rawHjSigs.length && typeof DBshared !== 'undefined') {
+      DBshared.save(KEY_SHARED_STATE, result);
+    }
+    return result;
   }
 
   function saveState(st) {
@@ -8753,29 +8760,38 @@ document.addEventListener('DOMContentLoaded', () => {
     setStatus(`📋 복사 + '${_hj.company}' 컨택 이력 기록 완료`);
   };
 
-  // ── 실시간 발굴 (양쪽 모드 공용) ──
+  // ── 실시간 발굴 (양쪽 모드 완전 분리) ──
+  window.snClearSignals = function (biz) {
+    const targetBiz = biz || _biz;
+    const st = loadState();
+    st.signals[targetBiz] = [];
+    saveState(st);
+    setStatus(`${targetBiz === 'xo' ? '엑스오패키징' : '한진'} 실시간 신호 목록을 비웠습니다.`);
+  };
+
   window.snRunDiscover = async function (quickQ) {
-    if (quickQ) _signalQuery = quickQ;
-    _busy = 'discover';
+    const targetBiz = _biz;
+    if (quickQ) _signalQ[targetBiz] = quickQ;
+    _busy = `discover_${targetBiz}`;
     _msg = '';
     rerender();
     try {
-      const q = _signalQuery.trim();
+      const q = (_signalQ[targetBiz] || '').trim();
       let prompt, system;
-      if (_biz === 'xo') {
+      if (targetBiz === 'xo') {
         system = '너는 한국 B2B 포장재(스티로폼·아이스팩·보냉박스·손잡이형파우치) 영업 리서처다. 대기업·중견기업(CJ, 오뚜기, 농심, 대상, 동원, 풀무원, 롯데, 신세계, 하림, 쿠팡, 컬리, 오리온, 크라운, SPC, 프레시지 등)과 도매몰·식자재몰·B2B업소용몰은 100% 제외하고, 소비자에게 직접 신선·냉동 택배를 판매하는 중소 스마트스토어·B2C 자사몰 소매 브랜드만 찾는다. 순수 JSON만 출력한다.';
         prompt = `구글 검색으로 "${q || '한우 정육 수산물 김치 반찬 간장게장 밀키트 수제떡 반려동물 화식 스마트스토어 자사몰'}" 관련 소비자에게 직접 신선·냉동 택배 판매하는 중소 소매 브랜드 8곳을 찾아줘. 대기업·중견·도매몰·식자재몰·오픈마켓·뉴스 제외. JSON:\n{"items":[{"companyName":"업체명","industry":"업종","url":"https://...","email":"","phone":"","box":"스티로폼/아이스팩/보냉박스/손잡이형파우치 중 추천","reason":"포장 수요 근거","salesAngle":"영업 포인트","score":85}]}`;
       } else {
-        system = '너는 한진 물류사업부 15년차 영업 전략가다. 구글 검색으로 최신 실제 뉴스/공시를 찾고 순수 JSON만 출력한다.';
-        prompt = `구글 검색으로 최근 30일 내 한국 제조·식품·유통 기업의 "${q || '신공장 착공 OR 공장 증설 OR 물류센터 신축 OR 3PL 위탁 OR 수출 물량 확대'}" 실제 뉴스 8건을 찾아줘. JSON:\n{"items":[{"companyName":"기업명","industry":"업종","title":"기사 제목","url":"URL","box":"물류유형(냉장3PL/간선/수출 등)","reason":"물류 수요 근거","salesAngle":"영업 접근 포인트","score":85}]}`;
+        system = '너는 (주)한진 물류사업부 15년차 B2B 영업 전략가다. 구글 검색으로 한국 중견·대기업·제조/유통 화주의 신공장·증설·물류센터·3PL·수출 물동량 뉴스만 찾고, 소상공인 포장재·스마트스토어 내용은 절대 포함하지 않는다. 순수 JSON만 출력한다.';
+        prompt = `구글 검색으로 최근 30일 내 한국 제조·식품·바이오·화장품·유통 화주 기업의 "${q || '신공장 착공 OR 공장 증설 OR 물류센터 신축 OR 3PL 위탁 OR 수출 물량 확대'}" 실제 뉴스 8건을 찾아줘. 물류회사·포장재업체 제외. JSON:\n{"items":[{"companyName":"기업명","industry":"업종","title":"기사 제목","url":"URL","box":"물류유형(신공장/냉장3PL/간선/수출 등)","reason":"물류 수요 근거","salesAngle":"한진 영업 접근 포인트","score":85}]}`;
       }
       const res = await callGemini({ system, prompt, useSearch: true });
       const items = Array.isArray(res) ? res : Array.isArray(res.items) ? res.items : [];
       const st = loadState();
-      st.signals[_biz] = items.map((it, idx) => ({
+      st.signals[targetBiz] = items.map((it, idx) => ({
         id: `sig_${Date.now()}_${idx}`,
         companyName: it.companyName || '미확인',
-        industry: it.industry || (_biz === 'xo' ? '식품/신선' : '제조/물류'),
+        industry: it.industry || (targetBiz === 'xo' ? '식품/신선' : '제조/물류'),
         title: it.title || `${it.companyName || ''} — ${it.box || ''}`,
         url: it.url || '',
         email: it.email || '',
@@ -8786,7 +8802,7 @@ document.addEventListener('DOMContentLoaded', () => {
         score: Number(it.score) || 75,
       }));
       saveState(st);
-      setStatus(`실시간 AI 발굴 완료 (${items.length}건)`);
+      setStatus(`[${targetBiz === 'xo' ? '엑스오패키징' : '한진'}] 실시간 AI 발굴 완료 (${items.length}건)`);
     } catch (e) {
       setStatus(`발굴 오류: ${e.message}`, true);
     } finally {
@@ -9198,7 +9214,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) { setStatus(`PPTX 오류: ${e.message}`, true); } finally { _busy = ''; rerender(); }
   };
 
-  window.snSetSigQ = (v) => { _signalQuery = v; };
+  window.snSetSigQ = (v) => { _signalQ[_biz] = v; };
   window.snSetSearch = (v) => { _search = v; rerender(); };
   window.snSetInd = (v) => { _industry = v; rerender(); };
   window.snSetFilter = (v) => { _filterMode = v; rerender(); };
@@ -9380,8 +9396,9 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
         </div>
         <div class="filter-bar">
-          <input class="form-control" style="flex:1" placeholder="업종·지역 직접 입력 (예: 전라도 수제김치 자사몰, 남도 간장게장 스마트스토어)" value="${snEsc(_signalQuery)}" oninput="snSetSigQ(this.value)">
-          <button class="btn btn-success" ${_busy === 'discover' ? 'disabled' : ''} onclick="snRunDiscover()">${_busy === 'discover' ? 'AI 탐색 중...' : '🔍 중소 소매브랜드 실시간 발굴'}</button>
+          <input class="form-control" style="flex:1" placeholder="업종·지역 직접 입력 (예: 전라도 수제김치 자사몰, 남도 간장게장 스마트스토어)" value="${snEsc(_signalQ.xo)}" oninput="snSetSigQ(this.value)">
+          <button class="btn btn-success" ${_busy === 'discover_xo' ? 'disabled' : ''} onclick="snRunDiscover()">${_busy === 'discover_xo' ? 'AI 탐색 중...' : '🔍 중소 소매브랜드 실시간 발굴'}</button>
+          ${sigs.length ? `<button class="btn btn-ghost btn-sm" onclick="snClearSignals('xo')">🧹 비우기</button>` : ''}
         </div>
         ${sigs.length ? `<div style="display:grid;gap:8px">${sigs.map((s, idx) => `
           <div class="sn-sig-card xo">
@@ -9515,18 +9532,20 @@ document.addEventListener('DOMContentLoaded', () => {
         if (_industry !== '전체' && t.industry !== _industry) return false;
         if (_filterMode === 'email' && !(t.emails && t.emails.length)) return false;
         if (_filterMode === 'inquiry' && !t.inquiryUrl) return false;
+        if (_filterMode === 'signal' && !t.box) return false;
         if (_filterMode === 'todo' && st.contacted[t.id]) return false;
-        if (_search.trim() && !`${t.name} ${t.industry} ${t.url} ${(t.emails || []).join(' ')}`.toLowerCase().includes(_search.trim().toLowerCase())) return false;
+        if (_search.trim() && !`${t.name} ${t.industry} ${t.box || ''} ${t.url} ${(t.emails || []).join(' ')}`.toLowerCase().includes(_search.trim().toLowerCase())) return false;
         return true;
       });
       const sigs = st.signals.hanjin || [];
+      const autoSigCnt = hjTargets.filter((t) => t.box).length;
       const emailCnt = hjTargets.filter((t) => t.emails && t.emails.length).length;
       const inqCnt = hjTargets.filter((t) => t.inquiryUrl).length;
       const doneCnt = hjTargets.filter((t) => st.contacted[t.id]).length;
 
       return navHtml + `
         <div class="sn-kpi-grid">
-          <div class="sn-kpi"><div class="sn-kpi-lb">타겟 제조·유통 화주 DB</div><div class="sn-kpi-v">${hjTargets.length}곳</div><div class="sn-kpi-sub">실명 공홈 교차검증 완료</div></div>
+          <div class="sn-kpi"><div class="sn-kpi-lb">타겟 제조·유통 화주 DB</div><div class="sn-kpi-v">${hjTargets.length}곳</div><div class="sn-kpi-sub">매일 자동수집 신호 ${autoSigCnt}건 포함</div></div>
           <div class="sn-kpi ok"><div class="sn-kpi-lb">이메일 직접 확보</div><div class="sn-kpi-v">${emailCnt}곳</div><div class="sn-kpi-sub">바로 콜드메일 발송 가능</div></div>
           <div class="sn-kpi"><div class="sn-kpi-lb">공홈 문의링크</div><div class="sn-kpi-v">${inqCnt}곳</div><div class="sn-kpi-sub">문의폼 500자 원클릭 대응</div></div>
           <div class="sn-kpi warn"><div class="sn-kpi-lb">컨택 완료 / 실시간 신호</div><div class="sn-kpi-v">${doneCnt} / ${sigs.length}건</div><div class="sn-kpi-sub">Supabase 전 기기 동기화</div></div>
@@ -9540,8 +9559,9 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>
           <div class="filter-bar">
-            <input class="form-control" style="flex:1" placeholder="직접 신호 키워드 입력 후 발굴 클릭" value="${snEsc(_signalQuery)}" oninput="snSetSigQ(this.value)">
-            <button class="btn btn-primary" ${_busy === 'discover' ? 'disabled' : ''} onclick="snRunDiscover()">${_busy === 'discover' ? 'Gemini 실시간 탐색 중...' : '🔍 실시간 물류신호 발굴'}</button>
+            <input class="form-control" style="flex:1" placeholder="한진 물류신호 키워드 입력 후 발굴 클릭" value="${snEsc(_signalQ.hanjin)}" oninput="snSetSigQ(this.value)">
+            <button class="btn btn-primary" ${_busy === 'discover_hanjin' ? 'disabled' : ''} onclick="snRunDiscover()">${_busy === 'discover_hanjin' ? 'Gemini 실시간 탐색 중...' : '🔍 실시간 물류신호 발굴'}</button>
+            ${sigs.length ? `<button class="btn btn-ghost btn-sm" onclick="snClearSignals('hanjin')">🧹 비우기</button>` : ''}
           </div>
           ${sigs.length ? `<div style="display:grid;gap:10px">${sigs.map((s, idx) => `
             <div class="sn-sig-card">
@@ -9564,14 +9584,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <div class="sn-card">
           <div class="sn-card-head">
-            <div class="sn-card-h">🏢 332개 화주 기업 DB (검색 ${filtered.length}건)</div>
+            <div class="sn-card-h">🏢 한진 화주 기업 DB (검색 ${filtered.length} / 전체 ${hjTargets.length}곳)</div>
             <button class="btn btn-ghost btn-sm" onclick="snOpenAddTarget()">＋ 화주사 추가</button>
           </div>
           <div class="filter-bar">
-            <input class="search-input" placeholder="기업명·업종·이메일 검색..." value="${snEsc(_search)}" oninput="snSetSearch(this.value)">
+            <input class="search-input" placeholder="기업명·업종·이메일·물류신호 검색..." value="${snEsc(_search)}" oninput="snSetSearch(this.value)">
             <select onchange="snSetInd(this.value)">${inds.map((x) => `<option ${x === _industry ? 'selected' : ''}>${snEsc(x)}</option>`).join('')}</select>
             <select onchange="snSetFilter(this.value)">
-              <option value="all" ${_filterMode === 'all' ? 'selected' : ''}>전체</option>
+              <option value="all" ${_filterMode === 'all' ? 'selected' : ''}>전체 (${hjTargets.length})</option>
+              <option value="signal" ${_filterMode === 'signal' ? 'selected' : ''}>📡 최신 물류신호 보유 (${autoSigCnt})</option>
               <option value="email" ${_filterMode === 'email' ? 'selected' : ''}>이메일 보유</option>
               <option value="inquiry" ${_filterMode === 'inquiry' ? 'selected' : ''}>문의링크 보유</option>
               <option value="todo" ${_filterMode === 'todo' ? 'selected' : ''}>미연락만</option>
@@ -9579,15 +9600,22 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <div class="table-wrapper">
             <table>
-              <thead><tr><th style="width:42px">완료</th><th>화주사</th><th>산업군</th><th>이메일 / 문의링크</th><th>상태</th><th style="width:215px">바로 실행</th></tr></thead>
+              <thead><tr><th style="width:42px">완료</th><th>화주사 / 최신 물류신호</th><th>산업군</th><th>이메일 / 문의링크</th><th>상태</th><th style="width:215px">바로 실행</th></tr></thead>
               <tbody>
                 ${filtered.slice(0, 80).map((t) => {
                   const done = Boolean(st.contacted[t.id]);
                   const em = (t.emails && t.emails[0]) || '';
-                  const payload = encodeURIComponent(JSON.stringify({ name: t.name, industry: t.industry, url: t.url, emails: t.emails, inquiryUrl: t.inquiryUrl }));
+                  const payload = encodeURIComponent(JSON.stringify({ name: t.name, industry: t.industry, url: t.url, emails: t.emails, inquiryUrl: t.inquiryUrl, context: t.box || '' }));
                   return `<tr style="${done ? 'opacity:.55' : ''}">
                     <td><input type="checkbox" ${done ? 'checked' : ''} onchange="snToggleContacted('${snEsc(t.id)}')"></td>
-                    <td><strong>${snEsc(t.name)}</strong>${t.url ? `<div><a href="${snEsc(t.url)}" target="_blank" style="font-size:11.5px">${snEsc(t.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))} ↗</a></div>` : ''}</td>
+                    <td>
+                      <strong>${snEsc(t.name)}</strong>
+                      ${t.box ? `<div style="font-size:11.5px;color:#00458c;font-weight:600;margin-top:2px">📡 ${snEsc(t.box)}</div>` : ''}
+                      <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        ${t.url ? `<a href="${snEsc(t.url)}" target="_blank" style="font-size:11.5px">${snEsc(t.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))} ↗</a>` : ''}
+                        ${t.newsUrl && t.newsUrl !== t.url ? `<a href="${snEsc(t.newsUrl)}" target="_blank" style="font-size:11.5px;color:#64748b">기사 ↗</a>` : ''}
+                      </div>
+                    </td>
                     <td><span class="sn-pill">${snEsc(t.industry)}</span></td>
                     <td style="font-size:12px">${em ? `<div>${snEsc(em)}</div>` : ''}${t.inquiryUrl ? `<a href="${snEsc(t.inquiryUrl)}" target="_blank">문의페이지 ↗</a>` : ''}</td>
                     <td><span class="sn-pill ${em ? 'ok' : 'warn'}">${snEsc(t.mode || '미확인')}</span></td>
